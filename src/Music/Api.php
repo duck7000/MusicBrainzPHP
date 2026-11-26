@@ -301,12 +301,12 @@ class Api
             return json_decode($fromCache);
         }
 
-        // check for release, cover urls or wiki
-        if (strpos($cacheNameExtension, "Cover") !== false ||
-            strpos($cacheNameExtension, "Wiki") !== false) {
-            $data = $this->execRequest($url);
-        } else {
+        $data = $this->execRequest($url . '&fmt=json');
+        if (count((array)$data) < 1) {
             $data = $this->execRequest($url . '&fmt=json');
+            if (count((array)$data) < 1) {
+                return null;
+            }
         }
 
         // check which releaseType is set
