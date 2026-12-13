@@ -22,7 +22,7 @@ use Psr\SimpleCache\CacheInterface;
 class Title extends MdbBase
 {
 
-    protected $results = array();
+    protected array $results = array();
     protected Cover $art;
 
     /**

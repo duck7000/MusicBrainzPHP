@@ -22,7 +22,7 @@ use Psr\SimpleCache\CacheInterface;
 class Artist extends MdbBase
 {
 
-    protected $results = array();
+    protected array $results = array();
 
     /**
      * @param string $id musicBrainz artist id
