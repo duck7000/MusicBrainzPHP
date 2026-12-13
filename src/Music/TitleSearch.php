@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 #############################################################################
 # musicBrainzPHP                                ed (github user: duck7000)  #
 # written by ed (github user: duck7000)                                     #
@@ -13,6 +15,8 @@ namespace Music;
 class TitleSearch extends MdbBase
 {
 
+protected array $results = array();
+
     /**
      * Search for titles matching input search querys
      * @param string $title input cd title
@@ -25,21 +29,30 @@ class TitleSearch extends MdbBase
      * @note artist and/or title can be used together or separate.
      * @return array
      */
-    public function search($title = '', $artist = '', $barcode = '', $discid = '', $catno = '', $format = ''): array
+    public function search(
+        string $title = '',
+        string $artist = '',
+        string $barcode = '',
+        string $discid = '',
+        string $catno = '',
+        string $format = ''
+    ): array
     {
-        $results = array();
         // check input parameters
         $urlSuffix = $this->checkInput($title, $artist, $barcode, $discid, $catno);
         if (empty($urlSuffix)) {
-            return $results;
+            return $this->results;
         }
         if (!empty($discid)) {
             $data = $this->api->doDiscidSearch($urlSuffix);
         } else {
             $data = $this->api->doSearch($urlSuffix, $format);
         }
-        if (empty($data) || empty($data->releases)) {
-            return $results;
+        if (
+            empty($data)
+            || empty($data->releases)
+        ) {
+            return $this->results;
         }
         foreach ($data->releases as $value) {
             $labelCodes = array();
@@ -53,10 +66,8 @@ class TitleSearch extends MdbBase
                     //labels
                     if (!empty($labelCode->label)) {
                         $labels[] = array(
-                            'id' => isset($labelCode->label->id) ?
-                                          $labelCode->label->id : null,
-                            'name' => isset($labelCode->label->name) ?
-                                            $labelCode->label->name : null
+                            'id' => $labelCode->label->id ?? null,
+                            'name' => $labelCode->label->name ?? null
                         );
                     }
                 }
@@ -77,32 +88,23 @@ class TitleSearch extends MdbBase
             } elseif (!empty($value->media[0]->{'track-count'})) {
                 $trackCount = $value->media[0]->{'track-count'};
             }
-            $results[] = array(
-                'id' => isset($value->id) ?
-                              $value->id : null,
-                'title' => isset($value->title) ?
-                                 $value->title : null,
-                'artist' => isset($value->{'artist-credit'}[0]->name) ?
-                                  $value->{'artist-credit'}[0]->name : null,
-                'format' => isset($value->media[0]->format) ?
-                                  $value->media[0]->format : null,
+            $this->results[] = array(
+                'id' => $value->id ?? null,
+                'title' => $value->title ?? null,
+                'artist' => $value->{'artist-credit'}[0]->name ?? null,
+                'format' => $value->media[0]->format ?? null,
                 'trackCount' => $trackCount,
-                'countryCode' => isset($value->country) ?
-                                       $value->country : null,
-                'date' => isset($value->date) ?
-                                $value->date : null,
+                'countryCode' => $value->country ?? null,
+                'date' => $value->date ?? null,
                 'label' => $labels,
                 'catalogNumber' => $labelCodes,
-                'barcode' => isset($value->barcode) ?
-                                   $value->barcode : null,
-                'primaryType' => isset($value->{'release-group'}->{'primary-type'}) ?
-                                       $value->{'release-group'}->{'primary-type'} : null,
+                'barcode' => $value->barcode ?? null,
+                'primaryType' => $value->{'release-group'}->{'primary-type'} ?? null,
                 'secondaryType' => $secTypes,
-                'status' => isset($value->status) ?
-                                  $value->status : null
+                'status' => $value->status ?? null
             );
         }
-        return $results;
+        return $this->results;
     }
 
     /**
@@ -112,9 +114,15 @@ class TitleSearch extends MdbBase
      * @param string $barcode input cd barcode
      * @param string $discid input cd discid
      * @param string $catno input catalog number from disc cover
-     * @return string|bool
+     * @return string|false
      */
-    protected function checkInput($title, $artist, $barcode, $discid, $catno)
+    protected function checkInput(
+        string $title,
+        string $artist,
+        string $barcode,
+        string $discid,
+        string $catno
+    ): string|false
     {
         $title = trim($title);
         $artist = trim($artist);
@@ -125,13 +133,25 @@ class TitleSearch extends MdbBase
             return $discid;
         } elseif (!empty($catno)) {
             return '?query=catno:' . $catno;
-        } elseif (!empty($barcode) && $this->isValidBarcode($barcode) == true) {
+        } elseif (
+            !empty($barcode)
+            && $this->isValidBarcode($barcode) == true
+        ) {
             return '?query=barcode:' . $barcode;
-        } elseif (!empty($title) && empty($artist)) {
+        } elseif (
+            !empty($title)
+            && empty($artist)
+        ) {
             return '?query=release:' . rawurlencode($title);
-        } elseif (empty($title) && !empty($artist)) {
+        } elseif (
+            empty($title)
+            && !empty($artist)
+        ) {
             return '?query=artist:' . rawurlencode($artist);
-        } elseif (!empty($title) && !empty($artist)) {
+        } elseif (
+            !empty($title)
+            && !empty($artist)
+        ) {
             return '?query=release:' . rawurlencode($title) . '%20AND%20artist:' . rawurlencode($artist);
         } else {
             return false;
@@ -141,13 +161,12 @@ class TitleSearch extends MdbBase
 
     /**
      * Check if $barcode is valid in terms of digits only and specific length
-     * @param string|int $barcode
+     * @param string $barcode
      * @return bool
      */
-    protected function isValidBarcode($barcode)
+    protected function isValidBarcode(string $barcode): bool
     {
         //checks validity of: GTIN-8, GTIN-12, GTIN-13, GTIN-14, GSIN, SSCC
-        $barcode = (string) $barcode;
         //we accept only digits
         if (!preg_match("/^[0-9]+$/", $barcode)) {
             return false;
