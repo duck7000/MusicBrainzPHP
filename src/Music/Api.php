@@ -296,19 +296,24 @@ class Api
     {
         $key = $id . $cacheNameExtension . '.json';
         $fromCache = $this->cache->get($key);
-
         if ($fromCache != null) {
             return json_decode($fromCache);
         }
-
-        $data = $this->execRequest($url . '&fmt=json');
-        if (count((array)$data) < 1) {
+        // check if request is for covers or data
+        if (
+            strpos($cacheNameExtension, "_mbidCover") !== false
+            || strpos($cacheNameExtension, "_rgidCover") !== false
+        ) {
+            $data = $this->execRequest($url);
+        } else {
             $data = $this->execRequest($url . '&fmt=json');
             if (count((array)$data) < 1) {
-                return null;
+                $data = $this->execRequest($url . '&fmt=json');
+                if (count((array)$data) < 1) {
+                    return null;
+                }
             }
         }
-
         // check which releaseType is set
         if ($releaseType == "title") {
             $this->cache->set($key, json_encode($data));
