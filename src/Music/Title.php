@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 #############################################################################
 # musicBrainzPHP                                ed (github user: duck7000)  #
 # written by ed (github user: duck7000)                                     #
@@ -20,31 +22,8 @@ use Psr\SimpleCache\CacheInterface;
 class Title extends MdbBase
 {
 
-    protected $art = null;
-    protected $title = null;
-    protected $artist = array();
-    protected $year = null;
-    protected $date = null;
-    protected $firstReleaseDate = null;
-    protected $country = null;
-    protected $length = null;
-    protected $barcode = null;
-    protected $status = null;
-    protected $packaging = null;
-    protected $primaryType = null;
-    protected $secondaryTypes = array();
-    protected $releaseGroupId = null;
-    protected $genres = array();
-    protected $releaseGroupGenres = array();
-    protected $releaseGroupUrls = array();
-    protected $tags = array();
-    protected $labels = array();
-    protected $media = array();
-    protected $relations = array();
-    protected $coverArt = array();
-    protected $releaseGroupcoverArt = array();
-    protected $annotation = null;
-    protected $disambiguation = null;
+    protected $results = array();
+    protected Cover $art;
 
     /**
      * @param string $id musicBrainz id
@@ -166,46 +145,22 @@ class Title extends MdbBase
      */
     public function fetchData(): array
     {
-        $results = array();
         // Data request
         $data = $this->api->doLookup($this->mbID);
         if (empty($data)) {
-            return $results;
+            return $this->results;
         }
-
-        $this->title = isset($data->title) ?
-                             $data->title : null;
-        $this->barcode = isset($data->barcode) ?
-                               $data->barcode : null;
-        $this->status = isset($data->status) ?
-                              $data->status : null;
-        $this->packaging = isset($data->packaging) ?
-                                 $data->packaging : null;
-        $this->year = isset($data->date) ?
-                            strtok($data->date, '-') : null;
-        $this->date = isset($data->date) ?
-                            $data->date : null;
-        $this->firstReleaseDate = isset($data->{'release-group'}->{'first-release-date'}) ?
-                                        $data->{'release-group'}->{'first-release-date'} : null;
-        $this->country = isset($data->{'release-events'}[0]->area->name) ?
-                               $data->{'release-events'}[0]->area->name : null;
-        $this->primaryType = isset($data->{'release-group'}->{'primary-type'}) ?
-                                   $data->{'release-group'}->{'primary-type'} : null;
-        $this->releaseGroupId = isset($data->{'release-group'}->id) ?
-                                      $data->{'release-group'}->id : null;
-        $this->annotation = isset($data->annotation) ?
-                                  $data->annotation : null;
-        $this->disambiguation = isset($data->disambiguation) ?
-                                      $data->disambiguation : null;
         // Secondary Types
+        $secondaryTypes = array();
         if (!empty($data->{'release-group'}->{'secondary-types'})) {
             foreach ($data->{'release-group'}->{'secondary-types'} as $secType) {
                 if (!empty($secType)) {
-                    $this->secondaryTypes[] = $secType;
+                    $secondaryTypes[] = $secType;
                 }
             }
         }
         // Artist
+        $artistResults = array();
         if (!empty($data->{'artist-credit'})) {
             foreach ($data->{'artist-credit'} as $credit) {
                 $aliases = array();
@@ -216,53 +171,54 @@ class Title extends MdbBase
                         }
                     }
                 }
-                $this->artist[] = array(
-                    'name' => isset($credit->artist->name) ?
-                                    $credit->artist->name : null,
-                    'id' => isset($credit->artist->id) ?
-                                  $credit->artist->id : null,
+                $artistResults[] = array(
+                    'name' => $credit->artist->name ?? null,
+                    'id' => $credit->artist->id ?? null,
                     'alias' => $aliases
                 );
             }
         }
         // Genres
+        $genresResults = array();
         if (!empty($data->genres)) {
             foreach ($data->genres as $genre) {
                 if (!empty($genre->name)) {
-                    $this->genres[] = $genre->name;
+                    $genresResults[] = $genre->name;
                 }
             }
         }
         // Release-group Genres
+        $releaseGroupGenresResults = array();
         if (!empty($data->{'release-group'}->genres)) {
             foreach ($data->{'release-group'}->genres as $relGenre) {
                 if (!empty($relGenre->name)) {
-                    $this->releaseGroupGenres[] = $relGenre->name;
+                    $releaseGroupGenresResults[] = $relGenre->name;
                 }
             }
         }
         // Release-group relations external urls
+        $releaseGroupUrlsResults = array();
         if (!empty($data->{'release-group'}->relations)) {
             foreach ($data->{'release-group'}->relations as $relUrl) {
                 if (!empty($relUrl->url->resource)) {
-                    $this->releaseGroupUrls[] = array(
-                        'type' => isset($relUrl->type) ?
-                                        $relUrl->type : null,
-                        'url' => isset($relUrl->url->resource) ?
-                                       $relUrl->url->resource : null
+                    $releaseGroupUrlsResults[] = array(
+                        'type' => $relUrl->type ?? null,
+                        'url' => $relUrl->url->resource ?? null
                     );
                 }
             }
         }
         // Tags
+        $tagsResults = array();
         if (!empty($data->tags)) {
             foreach ($data->tags as $tag) {
                 if (!empty($tag->name)) {
-                    $this->tags[] = $tag->name;
+                    $tagsResults[] = $tag->name;
                 }
             }
         }
         // Relations
+        $relationsResults = array();
         if (!empty($data->relations)) {
             foreach ($data->relations as $relation) {
                 if (!empty($relation->{'target-type'})) {
@@ -280,19 +236,15 @@ class Title extends MdbBase
                         $artist = array();
                         if (!empty($relation->artist)) {
                             $artist = array(
-                                'name' => isset($relation->artist->name) ?
-                                                $relation->artist->name : null,
-                                'id' => isset($relation->artist->id) ?
-                                              $relation->artist->id : null,
-                                'disambiguation' => isset($relation->artist->disambiguation) ?
-                                                          $relation->artist->disambiguation : null
+                                'name' => $relation->artist->name ?? null,
+                                'id' => $relation->artist->id ?? null,
+                                'disambiguation' => $relation->artist->disambiguation ?? null
                             );
                         }
-                        $this->relations['credits']["$relation->type"][] = array(
-                            'begin' => isset($relation->begin) ?
-                                             $relation->begin : null,
-                            'end' => isset($relation->end) ?
-                                           $relation->end : null,
+                        $categoryId = $relation->type ?? 'unknown';
+                        $relationsResults['credits'][$categoryId][] = array(
+                            'begin' => $relation->begin ?? null,
+                            'end' => $relation->end ?? null,
                             'artist' => $artist,
                             'attributes' => $attributes
                         );
@@ -301,24 +253,20 @@ class Title extends MdbBase
             }
         }
         // Labels
+        $labelsResults = array();
         if (!empty($data->{'label-info'})) {
             foreach ($data->{'label-info'} as $label) {
-                $label = array(
-                    'name' => isset($label->label->name) ?
-                                    $label->label->name : null,
-                    'id' => isset($label->label->id) ?
-                                  $label->label->id : null,
-                    'type' => isset($label->label->type) ?
-                                    $label->label->type : null,
-                    'code' => isset($label->label->{'label-code'}) ?
-                                    $label->label->{'label-code'} : null,
-                    'catalog' => isset($label->{'catalog-number'}) ?
-                                       $label->{'catalog-number'} : null
+                $labelsResults[] = array(
+                    'name' => $label->label->name ?? null,
+                    'id' => $label->label->id ?? null,
+                    'type' => $label->label->type ?? null,
+                    'code' => $label->label->{'label-code'} ?? null,
+                    'catalog' => $label->{'catalog-number'} ?? null
                 );
-                $this->labels[] = $label;
             }
         }
         // Media
+        $mediaResults = array();
         if (!empty($data->media)) {
             foreach ($data->media as $medium) {
                 // Tracks
@@ -331,31 +279,20 @@ class Title extends MdbBase
                         if (!empty($track->{'artist-credit'})) {
                             foreach ($track->{'artist-credit'} as $trackCredit) {
                                 $artistTrackCredit[] = array(
-                                    'name' => isset($trackCredit->artist->name) ?
-                                                    $trackCredit->artist->name : null,
-                                    'id' => isset($trackCredit->artist->id) ?
-                                                  $trackCredit->artist->id : null,
-                                    'joinphrase' => isset($trackCredit->joinphrase) ?
-                                                          $trackCredit->joinphrase : null
+                                    'name' => $trackCredit->artist->name ?? null,
+                                    'id' => $trackCredit->artist->id ?? null,
+                                    'joinphrase' => $trackCredit->joinphrase ?? null
                                 );
                             }
                         }
-                        $trackLength = isset($track->length) ?
-                                             round($track->length / 1000) : null;
-                        $trackId = isset($track->id) ?
-                                         $track->id : null;
-                        $trackTitle = isset($track->title) ?
-                                            $track->title : null;
-                        $trackNumber = isset($track->number) ?
-                                             $track->number : null;
                         $cdTracks[] = array(
-                            'id' => $trackId,
-                            'number' => $trackNumber,
-                            'title' => $trackTitle,
+                            'id' => $track->id ?? null,
+                            'number' => $track->number ?? null,
+                            'title' => $track->title ?? null,
                             'artist' => $artistTrackCredit,
-                            'length' => $trackLength
+                            'length' => isset($track->length) ? (int) round($track->length / 1000) : null
                         );
-                        $tracktotal = $tracktotal + ($track->length / 1000);
+                        $tracktotal = $tracktotal + (int) ($track->length / 1000);
                     }
                 }
                 // Discids
@@ -367,11 +304,9 @@ class Title extends MdbBase
                         }
                     }
                 }
-                $this->media[] = array(
-                    'mediumTitle' => isset($medium->title) ?
-                                           $medium->title : null,
-                    'format' => isset($medium->format) ?
-                                      $medium->format : null,
+                $mediaResults[] = array(
+                    'mediumTitle' => $medium->title ?? null,
+                    'format' => $medium->format ?? null,
                     'tracks' => $cdTracks,
                     'totalPlayTime' => round($tracktotal),
                     'discids' => $discids
@@ -379,49 +314,51 @@ class Title extends MdbBase
             }
         }
         // CoverArt
+        $coverArtResults = array();
+        $releaseGroupcoverArtResults = array();
         if ($this->config->addCoverImages == true) {
             if (!empty($data->{'cover-art-archive'}->count)) {
                 $resultTitle = $this->art->fetchCoverArt($this->mbID, false);
                 if (!empty($resultTitle)) {
-                    $this->coverArt = $resultTitle;
+                    $coverArtResults = $resultTitle;
                 }
             }
             // Release Group Cover Art
             if (!empty($this->releaseGroupId)) {
                 $resultReleaseGroup = $this->art->fetchCoverArt($this->releaseGroupId, true);
                 if (!empty($resultReleaseGroup)) {
-                    $this->releaseGroupcoverArt = $resultReleaseGroup;
+                    $releaseGroupcoverArtResults = $resultReleaseGroup;
                 }
             }
         }
         // results array
-        $results = array(
+        $this->results = array(
             'id' => $this->mbID,
-            'title' => $this->title,
-            'artist' => $this->artist,
-            'year' => $this->year,
-            'date' => $this->date,
-            'firstReleaseDate' => $this->firstReleaseDate,
-            'country' => $this->country,
-            'barcode' => $this->barcode,
-            'status' => $this->status,
-            'packaging' => $this->packaging,
-            'primaryType' => $this->primaryType,
-            'secondaryTypes' => $this->secondaryTypes,
-            'releaseGroupId' => $this->releaseGroupId,
-            'genres' => $this->genres,
-            'releaseGroupGenres' => $this->releaseGroupGenres,
-            'releaseGroupUrls' => $this->releaseGroupUrls,
-            'tags' => $this->tags,
-            'labels' => $this->labels,
-            'media' => $this->media,
-            'relations' => $this->relations,
-            'annotation' => $this->annotation,
-            'disambiguation' => $this->disambiguation,
-            'coverArt' => $this->coverArt,
-            'releaseGroupcoverArt' => $this->releaseGroupcoverArt
+            'title' => $data->title ?? null,
+            'artist' => $artistResults,
+            'year' => isset($data->date) ? strtok($data->date, '-') : null,
+            'date' => $data->date ?? null,
+            'firstReleaseDate' => $data->{'release-group'}->{'first-release-date'} ?? null,
+            'country' => $data->{'release-events'}[0]->area->name ?? null,
+            'barcode' => $data->barcode ?? null,
+            'status' => $data->status ?? null,
+            'packaging' => $data->packaging ?? null,
+            'primaryType' => $data->{'release-group'}->{'primary-type'} ?? null,
+            'secondaryTypes' => $secondaryTypes,
+            'releaseGroupId' => $data->{'release-group'}->id ?? null,
+            'genres' => $genresResults,
+            'releaseGroupGenres' => $releaseGroupGenresResults,
+            'releaseGroupUrls' => $releaseGroupUrlsResults,
+            'tags' => $tagsResults,
+            'labels' => $labelsResults,
+            'media' => $mediaResults,
+            'relations' => $relationsResults,
+            'annotation' => $data->annotation ?? null,
+            'disambiguation' => $data->disambiguation ?? null,
+            'coverArt' => $coverArtResults,
+            'releaseGroupcoverArt' => $releaseGroupcoverArtResults
         );
-        return $results;
+        return $this->results;
     }
 
 }
