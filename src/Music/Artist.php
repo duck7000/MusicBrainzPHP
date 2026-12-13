@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 #############################################################################
 # musicBrainzPHP                                ed (github user: duck7000)  #
 # written by ed (github user: duck7000)                                     #
@@ -20,19 +22,10 @@ use Psr\SimpleCache\CacheInterface;
 class Artist extends MdbBase
 {
 
-    protected $bioName = null;
-    protected $bioId = null;
-    protected $bioType = null;
-    protected $bioGender = null;
-    protected $bioArea = array();
-    protected $bioAreaBegin = array();
-    protected $bioAreaEnd = array();
-    protected $bioDisambiguation = null;
-    protected $bioLifeSpan = array();
-    protected $bioAliases = array();
+    protected $results = array();
 
     /**
-     * @param string $id musicBrainz id
+     * @param string $id musicBrainz artist id
      * @param Config $config OPTIONAL override default config
      * @param CacheInterface $cache OPTIONAL override the default cache with any PSR-16 cache.
      */
@@ -73,91 +66,71 @@ class Artist extends MdbBase
      */
     public function fetchArtistBio(): array
     {
-        $results = array();
         // Data request
         $Artistdata = $this->api->doArtistBioLookup($this->arID);
         if (empty($Artistdata)) {
-            return $results;
+            return $this->results;
         }
-        $this->bioName = isset($Artistdata->name) ?
-                               $Artistdata->name : null;
-        $this->bioId = isset($Artistdata->id) ?
-                             $Artistdata->id : null;
-        $this->bioType = isset($Artistdata->type) ?
-                               $Artistdata->type : null;
-        $this->bioGender = isset($Artistdata->gender) ?
-                                 $Artistdata->gender : null;
-        $this->bioDisambiguation = isset($Artistdata->disambiguation) ?
-                                         $Artistdata->disambiguation : null;
         // Life span
+        $bioLifeSpanResults = array();
         if (!empty($Artistdata->{'life-span'})) {
-            $this->bioLifeSpan = array(
-                'begin' => isset($Artistdata->{'life-span'}->begin) ?
-                                 $Artistdata->{'life-span'}->begin : null,
-                'end' => isset($Artistdata->{'life-span'}->end) ?
-                               $Artistdata->{'life-span'}->end : null,
-                'ended' => isset($Artistdata->{'life-span'}->ended) ?
-                                 $Artistdata->{'life-span'}->ended : false
+            $bioLifeSpanResults = array(
+                'begin' => $Artistdata->{'life-span'}->begin ?? null,
+                'end' => $Artistdata->{'life-span'}->end ?? null,
+                'ended' => $Artistdata->{'life-span'}->ended ?? false
             );
         }
         // Aliases
+        $bioAliasesResults = array();
         if (!empty($Artistdata->aliases)) {
             foreach ($Artistdata->aliases as $alias) {
-                $this->bioAliases[] = array(
-                    'name' => isset($alias->name) ?
-                                    $alias->name : null,
-                    'type' => isset($alias->type) ?
-                                    $alias->type : null,
-                    'begin' => isset($alias->begin) ?
-                                     $alias->begin : null,
-                    'end' => isset($alias->end) ?
-                                   $alias->end : null,
-                    'locale' => isset($alias->locale) ?
-                                      $alias->locale : null
+                $bioAliasesResults[] = array(
+                    'name' => $alias->name ?? null,
+                    'type' => $alias->type ?? null,
+                    'begin' => $alias->begin ?? null,
+                    'end' => $alias->end ?? null,
+                    'locale' => $alias->locale ?? null
                 );
             }
         }
         // Area
+        $bioAreaResults = array();
         if (!empty($Artistdata->area)) {
-            $this->bioArea = array(
-                'id' => isset($Artistdata->area->id) ?
-                              $Artistdata->area->id : null,
-                'name' => isset($Artistdata->area->name) ?
-                                $Artistdata->area->name : null
+            $bioAreaResults = array(
+                'id' => $Artistdata->area->id ?? null,
+                'name' => $Artistdata->area->name ?? null
             );
         }
         // Begin area
+        $bioAreaBeginResults = array();
         if (!empty($Artistdata->{'begin-area'})) {
-            $this->bioAreaBegin = array(
-                'id' => isset($Artistdata->{'begin-area'}->id) ?
-                              $Artistdata->{'begin-area'}->id : null,
-                'name' => isset($Artistdata->{'begin-area'}->name) ?
-                                $Artistdata->{'begin-area'}->name : null
+            $bioAreaBeginResults = array(
+                'id' => $Artistdata->{'begin-area'}->id ?? null,
+                'name' => $Artistdata->{'begin-area'}->name ?? null
             );
         }
         // End area
+        $bioAreaEndResults = array();
         if (!empty($Artistdata->{'end-area'})) {
-            $this->bioAreaEnd = array(
-                'id' => isset($Artistdata->{'end-area'}->id) ?
-                              $Artistdata->{'end-area'}->id : null,
-                'name' => isset($Artistdata->{'end-area'}->name) ?
-                                $Artistdata->{'end-area'}->name : null
+            $bioAreaEndResults = array(
+                'id' => $Artistdata->{'end-area'}->id ?? null,
+                'name' => $Artistdata->{'end-area'}->name ?? null
             );
         }
         // results array
-        $results = array(
-            'name' => $this->bioName,
-            'id' => $this->bioId,
-            'type' => $this->bioType,
-            'gender' => $this->bioGender,
-            'disambiguation' => $this->bioDisambiguation,
-            'lifeSpan' => $this->bioLifeSpan,
-            'area' => $this->bioArea,
-            'areaBegin' => $this->bioAreaBegin,
-            'areaEnd' => $this->bioAreaEnd,
-            'aliases' => $this->bioAliases
+        $this->results = array(
+            'name' => $Artistdata->name ?? null,
+            'id' => $Artistdata->id ?? null,
+            'type' => $Artistdata->type ?? null,
+            'gender' => $Artistdata->gender ?? null,
+            'disambiguation' => $Artistdata->disambiguation ?? null,
+            'lifeSpan' => $bioLifeSpanResults,
+            'area' => $bioAreaResults,
+            'areaBegin' => $bioAreaBeginResults,
+            'areaEnd' => $bioAreaEndResults,
+            'aliases' => $bioAliasesResults
         );
-        return $results;
+        return $this->results;
     }
 
 }
