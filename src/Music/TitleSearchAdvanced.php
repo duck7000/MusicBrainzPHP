@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 #############################################################################
 # musicBrainzPHP                                ed (github user: duck7000)  #
 # written by ed (github user: duck7000)                                     #
@@ -13,39 +15,41 @@ namespace Music;
 class TitleSearchAdvanced extends MdbBase
 {
 
+    protected array $searchArtistResults = array();
+    protected array $fetchReleaseGroupsResults = array();
+    protected array $fetchReleaseGroupsVariousResults = array();
+    protected array $releaseGroupReleasesResults = array();
+
     /**
      * Search only in artist category/entity of musicBrainz! This is different from the normal search for artist
      * @param string $artist input artist name
      * @return array
      */
-    public function searchArtist($artist = '')
+    public function searchArtist(string $artist = ''): array
     {
         $results = array();
-        $artist = trim($artist);
         if (empty($artist)) {
             return $results;
         }
         $urlSuffix = '?query=artist:' . rawurlencode($artist);
         // data request
         $data = $this->api->doArtistSearch($urlSuffix);
-        if (empty($data) || empty($data->artists)) {
-            return $results;
+        if (
+            empty($data)
+            || empty($data->artists)
+        ) {
+            return $this->searchArtistResults;
         }
         foreach ($data->artists as $value) {
-            $results[] = array(
-                'id' => isset($value->id) ?
-                              $value->id : null,
-                'name' => isset($value->name) ?
-                                $value->name : null,
-                'area' => isset($value->area->name) ?
-                                $value->area->name : null,
-                'description' => isset($value->disambiguation) ?
-                                       $value->disambiguation : null,
-                'type' => isset($value->type) ?
-                                $value->type : null
+            $this->searchArtistResults[] = array(
+                'id' => $value->id ?? null,
+                'name' => $value->name ?? null,
+                'area' => $value->area->name ?? null,
+                'description' => $value->disambiguation ?? null,
+                'type' => $value->type ?? null
             );
         }
-        return $results;
+        return $this->searchArtistResults;
     }
 
     /**
@@ -68,19 +72,24 @@ class TitleSearchAdvanced extends MdbBase
      *          [secondaryType] array()
      *              [0] string Live
      */
-    public function fetchReleaseGroups($artistId, $type = "discography", $sortOrder = 'ASC'): array
+    public function fetchReleaseGroups(string $artistId, string $type = "discography", string $sortOrder = 'ASC'): array
     {
-        $results = array();
         // Data request
         $data = $this->api->doReleaseGroupSearch($artistId, $type);
         if (empty($data)) {
-            return $results;
+            return $this->fetchReleaseGroupsResults;
         }
         foreach ($data as $releaseGroup) {
-            if (!empty($releaseGroup->{'secondary-types'}) && $type == "album") {
+            if (
+                !empty($releaseGroup->{'secondary-types'})
+                && $type == "album"
+            ) {
                 continue;
             }
-            if ($releaseGroup->{'primary-type'} == 'Single' && $type == "discography") {
+            if (
+                $releaseGroup->{'primary-type'} == 'Single'
+                && $type == "discography"
+            ) {
                 continue;
             }
             // Secondary Types
@@ -92,21 +101,16 @@ class TitleSearchAdvanced extends MdbBase
                     }
                 }
             }
-            $results[] = array(
-                'id' => isset($releaseGroup->id) ?
-                              $releaseGroup->id : null,
-                'title' => isset($releaseGroup->title) ?
-                                 $releaseGroup->title : null,
-                'artist' => isset($releaseGroup->{'artist-credit'}[0]->name) ?
-                                  $releaseGroup->{'artist-credit'}[0]->name : null,
-                'date' => isset($releaseGroup->{'first-release-date'}) ?
-                                $releaseGroup->{'first-release-date'} : null,
-                'primaryType' => isset($releaseGroup->{'primary-type'}) ?
-                                       $releaseGroup->{'primary-type'} : null,
+            $this->fetchReleaseGroupsResults[] = array(
+                'id' => $releaseGroup->id ?? null,
+                'title' => $releaseGroup->title ?? null,
+                'artist' => $releaseGroup->{'artist-credit'}[0]->name ?? null,
+                'date' => $releaseGroup->{'first-release-date'} ?? null,
+                'primaryType' => $releaseGroup->{'primary-type'} ?? null,
                 'secondaryType' => $secTypes
             );
         }
-        return $this->sortByDate($results, $sortOrder);
+        return $this->sortByDate($this->fetchReleaseGroupsResults, $sortOrder);
     }
 
     /**
@@ -119,30 +123,29 @@ class TitleSearchAdvanced extends MdbBase
      *          [title] string High Voltage
      *          [date]  string 1975-02-17
      */
-    public function fetchReleaseGroupsVarious($artistId, $sortOrder = 'ASC'): array
+    public function fetchReleaseGroupsVarious(string $artistId, string $sortOrder = 'ASC'): array
     {
-        $results = array();
         // Data request
         $data = $this->api->doReleaseGroupReleasesVarious($artistId);
-        if (empty($data) || empty($data->releases)) {
-            return $results;
+        if (
+            empty($data)
+            || empty($data->releases)
+        ) {
+            return $this->fetchReleaseGroupsVariousResults;
         }
         foreach ($data->releases as $releaseGroup) {
-            $results[] = array(
-                'id' => isset($releaseGroup->id) ?
-                              $releaseGroup->id : null,
-                'title' => isset($releaseGroup->title) ?
-                                 $releaseGroup->title : null,
-                'date' => isset($releaseGroup->date) ?
-                                $releaseGroup->date : null
+            $this->fetchReleaseGroupsVariousResults[] = array(
+                'id' => $releaseGroup->id ?? null,
+                'title' => $releaseGroup->title ?? null,
+                'date' => $releaseGroup->date ?? null
             );
         }
-        return $this->sortByDate($results, $sortOrder);
+        return $this->sortByDate($this->fetchReleaseGroupsVariousResults, $sortOrder);
     }
 
     /**
      * Fetch all releases from specific releaseGroupId
-     * @param $relGroupId releaseGroup id found with fetchReleaseGroups()
+     * @param string $relGroupId releaseGroup id found with fetchReleaseGroups()
      * @param string $sortOrder ASC or DESC, Default: ASC
      * @return array
      *      [0] array()
@@ -163,13 +166,12 @@ class TitleSearchAdvanced extends MdbBase
      *                  [format]     string 12" Vinyl
      *                  [trackCount] string 8
      */
-    public function releaseGroupReleases($relGroupId, $sortOrder = 'ASC'): array
+    public function releaseGroupReleases(string $relGroupId, string $sortOrder = 'ASC'): array
     {
-        $results = array();
         // Data request
         $data = $this->api->doReleaseGroupReleases($relGroupId);
         if (empty($data)) {
-            return $results;
+            return $this->releaseGroupReleasesResults;
         }
         foreach ($data as $release) {
             // Labels
@@ -177,12 +179,9 @@ class TitleSearchAdvanced extends MdbBase
             if (!empty($release->{'label-info'})) {
                 foreach ($release->{'label-info'} as $label) {
                     $labels[] = array(
-                        'name' => isset($label->label->name) ?
-                                        $label->label->name : null,
-                        'id' => isset($label->label->id) ?
-                                      $label->label->id : null,
-                        'catalog' => isset($label->{'catalog-number'}) ?
-                                           $label->{'catalog-number'} : null
+                        'name' => $label->label->name ?? null,
+                        'id' => $label->label->id ?? null,
+                        'catalog' => $label->{'catalog-number'} ?? null
                     );
                 }
             }
@@ -190,38 +189,27 @@ class TitleSearchAdvanced extends MdbBase
             $media = array();
             if (!empty($release->media)) {
                 foreach ($release->media as $medium) {
-                    $format = isset($medium->format) ?
-                                    $medium->format : null;
-                    $trackCount = isset($medium->{'track-count'}) ?
-                                        $medium->{'track-count'} : null;
+                    $format = $medium->format ?? null;
+                    $trackCount = $medium->{'track-count'} ?? null;
                     $media[] = array(
-                        'format' => isset($medium->format) ?
-                                          $medium->format : null,
-                        'trackCount' => isset($medium->{'track-count'}) ?
-                                              $medium->{'track-count'} : null
+                        'format' => $medium->format ?? null,
+                        'trackCount' => $medium->{'track-count'} ?? null
                     );
                 }
             }
-            $results[] = array(
-                'id' => isset($release->id) ?
-                              $release->id : null,
-                'title' => isset($release->title) ?
-                                 $release->title : null,
-                'artist' => isset($release->{'artist-credit'}[0]->name) ?
-                                  $release->{'artist-credit'}[0]->name : null,
-                'date' => isset($release->date) ?
-                                $release->date : null,
-                'status' => isset($release->status) ?
-                                  $release->status : null,
-                'barcode' => isset($release->barcode) ?
-                                   $release->barcode : null,
-                'countryCode' => isset($release->country) ?
-                                       $release->country : null,
+            $this->releaseGroupReleasesResults[] = array(
+                'id' => $release->id ?? null,
+                'title' => $release->title ?? null,
+                'artist' => $release->{'artist-credit'}[0]->name ?? null,
+                'date' => $release->date ?? null,
+                'status' => $release->status ?? null,
+                'barcode' => $release->barcode ?? null,
+                'countryCode' => $release->country ?? null,
                 'labels' => $labels,
                 'media' => $media
             );
         }
-        return $this->sortByDate($results, $sortOrder);
+        return $this->sortByDate($this->releaseGroupReleasesResults, $sortOrder);
     }
 
     /**
@@ -230,7 +218,7 @@ class TitleSearchAdvanced extends MdbBase
      * @param string $sortOrder ASC or DESC
      * @return array
      */
-    protected function sortByDate($array, $sortOrder): array
+    protected function sortByDate(array $array, string $sortOrder): array
     {
         if ($sortOrder == 'DESC') {
             // sort array by date
