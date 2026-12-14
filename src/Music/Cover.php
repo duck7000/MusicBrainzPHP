@@ -79,7 +79,7 @@ class Cover extends MdbBase
             return $this->coverArt;
         }
         foreach ($data->images as $value) {
-            $type = $value->types[0] ?? 'unknown';
+            $type = $value->types[0] ? lcfirst($value->types[0]) : 'unknown';
             // image 250
             $thumbUrl = '';
             if (!empty($value->thumbnails->{'250'})) {
@@ -107,8 +107,8 @@ class Cover extends MdbBase
                 'largeUrl' => $largeUrl
             );
             if (
-                $type == 'Front'
-                || $type == 'Back'
+                $type == 'front'
+                || $type == 'back'
             ) {
                 $this->coverArt[$type] = $images;
             } else {
