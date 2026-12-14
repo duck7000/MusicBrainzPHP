@@ -308,6 +308,7 @@ class Api
         } else {
             $data = $this->execRequest($url . '&fmt=json');
             if (count((array)$data) < 1) {
+                sleep(1);
                 $data = $this->execRequest($url . '&fmt=json');
                 if (count((array)$data) < 1) {
                     return null;
